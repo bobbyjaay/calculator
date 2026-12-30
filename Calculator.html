@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculator</title>
+<style>
+:root{--bg:#dfe8e4;--case:#17453f;--screen:#cfe3b8;--ink:#10231f;--key:#f6faf8;--op:#f2b134}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);font-family:system-ui,sans-serif;padding:16px}
+main{width:100%;max-width:360px;background:var(--case);padding:16px;border-radius:24px}
+output{display:block;background:var(--screen);color:var(--ink);border-radius:10px;padding:20px 14px;margin-bottom:14px;text-align:right;font-size:2rem;min-height:5rem;overflow-x:auto;white-space:nowrap}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+button{height:64px;border:0;border-radius:12px;background:var(--key);color:var(--ink);font-size:1.5rem;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px)}
+button:focus-visible{outline:3px solid #fff}
+.op{background:var(--op)}
+.edit{background:#a9c7bd}
+.wide{grid-column:span 2}
+</style>
+</head>
+<body>
+<main>
+<output id="screen">0</output>
+<div class="keys">
+<button class="edit wide">Clear</button><button class="edit">Delete</button><button class="op">÷</button>
+<button>7</button><button>8</button><button>9</button><button class="op">×</button>
+<button>4</button><button>5</button><button>6</button><button class="op">−</button>
+<button>1</button><button>2</button><button>3</button><button class="op">+</button>
+<button class="wide">0</button><button>.</button><button class="op">=</button>
+</div>
+</main>
+<script>
+const screen = document.getElementById('screen');
+let parts = [];      // e.g. ["12", "+", "3.5"]
+let done = false;    // true right after pressing =
+const ops = ['+', '−', '×', '÷'];
+
+function calculate(list) {
+  const a = [...list];
+  if (ops.includes(a[a.length - 1])) a.pop();
+  // First pass: multiply and divide
+  for (let i = 1; i < a.length; i += 2) {
+    if (a[i] === '×' || a[i] === '÷') {
+      const x = Number(a[i-1]), y = Number(a[i+1]);
+      a.splice(i-1, 3, a[i] === '×' ? x * y : x / y);
+      i -= 2;
+    }
+  }
+  // Second pass: add and subtract
+  let total = Number(a[0]);
+  for (let i = 1; i < a.length; i += 2) {
+    total += a[i] === '+' ? Number(a[i+1]) : -Number(a[i+1]);
+  }
+  return total;
+}
+
+function press(key) {
+  if (parts[0] === 'error') parts = [];
+  const last = parts[parts.length - 1];
+
+  if (key === 'Clear') parts = [];
+  else if (key === 'Delete') {
+    if (done) parts = [];
+    else if (last) {
+      const shorter = last.slice(0, -1);
+      if (shorter && shorter !== '-') parts[parts.length - 1] = shorter;
+      else parts.pop();
+    }
+  } else if (key === '=') {
+    if (parts.length) {
+      const result = calculate(parts);
+      parts = [Number.isFinite(result) ? String(Number(result.toPrecision(12))) : 'error'];
+    }
+  } else if (ops.includes(key)) {
+    if (!parts.length) parts = ['0', key];
+    else if (ops.includes(last)) parts[parts.length - 1] = key;
+    else parts.push(key);
+  } else {
+    if (done && !ops.includes(last)) parts = [];
+    const end = parts[parts.length - 1];
+    if (!end || ops.includes(end)) parts.push(key === '.' ? '0.' : key);
+    else if (key === '.' && end.includes('.')) return;
+    else parts[parts.length - 1] = end === '0' && key !== '.' ? key : end + key;
+  }
+
+  done = key === '=';
+  screen.textContent = parts[0] === 'error' ? "Can't divide by 0" : parts.join(' ') || '0';
+  screen.scrollLeft = screen.scrollWidth;
+}
+
+document.querySelectorAll('button').forEach(b =>
+  b.addEventListener('click', () => press(b.textContent)));
+</script>
+</body>
+</html>
